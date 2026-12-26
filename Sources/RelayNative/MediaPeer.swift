@@ -5,6 +5,7 @@ import RelayCore
 @MainActor
 final class MediaPeer: NSObject, PlaybackPeer {
     enum Failure: Error { case invalidResult, disconnected, timeout }
+    var report: (String) -> Void = { _ in }
     var onStats: ((String) -> Void)?
     let surface: WKWebView
     override init() {
@@ -105,11 +106,15 @@ final class MediaPeer: NSObject, PlaybackPeer {
 
     func playUntilClosed() async throws {
         var waiting = 0
+        var previous = ""
         while true {
             let state = try await run("""
-            if (['closed','failed','disconnected'].includes(peer.connectionState)) return peer.connectionState;
+            const connection = peer.connectionState;
             const video = document.querySelector('video');
-            if (video.readyState < 2 || peer.connectionState === 'disconnected') return 'waiting';
+            const state = [connection,peer.iceConnectionState,channels.control.readyState,channels.message.readyState].join('/');
+            if (['closed','failed','disconnected'].includes(connection) || video.readyState < 2)
+                return state + '|waiting';
+
             const parts = [video.videoWidth + ' × ' + video.videoHeight];
             try {
                 const stats = await peer.getStats();
@@ -127,19 +132,29 @@ final class MediaPeer: NSObject, PlaybackPeer {
                     if (Number.isFinite(r.framesDropped)) parts.push(r.framesDropped + ' dropped total');
                 });
             } catch {}
-            return 'playing:' + parts.join(' · ');
+            return state + '|playing:' + parts.join(' · ');
             """)
-            if state == "closed" { return }
-            if state == "failed" { throw Failure.disconnected }
+            let fields = state.split(separator:"|",maxSplits:1)
+            guard fields.count == 2 else { throw Failure.invalidResult }
+            let connection = String(fields[0])
+            let playback = fields[1]
+            if connection != previous {
+                report("peer/ICE/control/message " + connection)
+                previous = connection
+            }
+            if connection.hasPrefix("closed/") { return }
+            if connection.hasPrefix("failed/") { throw Failure.disconnected }
             try Task.checkCancellation()
-            if state.hasPrefix("playing:") {
+            if playback.hasPrefix("playing:") {
+                if waiting > 0 { report("video resumed") }
                 waiting = 0
-                onStats?(String(state.dropFirst(8)))
+                onStats?(String(playback.dropFirst(8)))
             } else {
+                if waiting == 0 { report("waiting for video") }
                 waiting += 1
                 onStats?("Waiting for video…")
             }
-            if waiting > 30 { throw Failure.timeout }
+            if waiting > 30 { report("video timeout"); throw Failure.timeout }
             try await Task.sleep(for:.seconds(1))
         }
     }

@@ -11,7 +11,7 @@ public protocol PlaybackPeer: Sendable {
 
 extension XHomeService {
     /// Use the console ID from authenticated discovery, never the local SmartGlass UUID.
-    public func play(consoleID: String, peer: some PlaybackPeer) async throws {
+    public func play(consoleID: String, peer: some PlaybackPeer, report: @escaping @Sendable (String) -> Void = { _ in }) async throws {
         try await HomeSession(service: self).withSession(console: consoleID) { id in
             do {
                 let offer = try await peer.makeOffer()
@@ -25,7 +25,17 @@ extension XHomeService {
                     group.addTask {
                         while true {
                             try await Task.sleep(for: .seconds(30))
-                            try await keepalive(session: id)
+                            report("keepalive started")
+                            do {
+                                try await keepalive(session: id)
+                                report("keepalive accepted")
+                            } catch {
+                                if !Task.isCancelled {
+                                    let status = (error as? XHomeError).map { String(describing: $0) } ?? "transport error"
+                                    report("keepalive failed: " + status)
+                                }
+                                throw error
+                            }
                         }
                     }
                     defer { group.cancelAll() }

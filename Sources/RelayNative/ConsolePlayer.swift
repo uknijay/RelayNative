@@ -103,17 +103,22 @@ private final class ConsoleSession: ObservableObject {
     func play(_ console: XHomeConsole) {
         guard let service, !busy else { return }
         let receiver = MediaPeer()
+        let log = SessionLog()
+        receiver.report = log.write
+        log.write("session started")
         receiver.onStats = { [weak self] summary in self?.status = summary }
         peer = receiver
         busy = true
         status = "Experimental session · \(console.name)"
         task = Task {
             do {
-                try await service.play(consoleID: console.id,peer: receiver)
+                try await service.play(consoleID: console.id,peer: receiver, report: log.write)
                 guard !Task.isCancelled else { return }
+                log.write("session ended")
                 status = "Session ended."
             } catch {
                 guard !Task.isCancelled else { return }
+                log.write("session failed")
                 if let failure = error as? XHomeError {
                     status = "Xbox session failed (\(failure))."
                 } else if let failure = error as? ProvisionError {
