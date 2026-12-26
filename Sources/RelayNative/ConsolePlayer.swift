@@ -103,7 +103,7 @@ struct ConsolePlayer: View {
                 VideoSurface(peer:peer)
             } else if !session.code.isEmpty {
                 Text(session.code).font(.largeTitle.monospaced()).textSelection(.enabled)
-                Link("Open Microsoft device sign-in",destination:URL(string:"https://www.microsoft.com/devicelogin")!)
+                Link("Open Microsoft device sign-in",destination:URL(string:"https://www.microsoft.com/link")!)
             } else if session.busy {
                 ProgressView()
             } else if session.consoles.isEmpty {
