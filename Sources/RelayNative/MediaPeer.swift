@@ -39,6 +39,35 @@ final class MediaPeer: NSObject, PlaybackPeer {
         for (const [name,protocol] of Object.entries({input:'1.0',chat:'chatV1',control:'controlV1',message:'messageV1'})) {
             channels[name] = pc.createDataChannel(name,{protocol,ordered:true});
         }
+        const bus = channels.message;
+        const uuid = () => {
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            bytes[6] = (bytes[6]&15)|64;
+            bytes[8] = (bytes[8]&63)|128;
+            return Array.from(bytes,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');
+        };
+        const correlation = uuid().replaceAll('-','');
+        let serial = 0, acknowledged = false;
+        const send = fields => bus.send(JSON.stringify({...fields,id:uuid(),cv:correlation+'.'+(++serial)}));
+        bus.onopen = () => send({type:'Handshake',version:bus.protocol});
+        bus.onmessage = event => {
+            if (acknowledged || typeof event.data !== 'string' || event.data.length > 4096) return;
+            let ack;
+            try { ack = JSON.parse(event.data); } catch { return; }
+            if (ack?.type !== 'HandshakeAck' || ack.version !== bus.protocol) return;
+            acknowledged = true;
+            const publish = (path,value) => send({type:'Message',target:'/streaming/'+path,content:JSON.stringify(value)});
+            publish('systemUi/configuration',{version:[0,2,0],systemUis:[]});
+            publish('properties/clientappinstallidchanged',{clientAppInstallId:uuid()});
+            const characteristic = (name,value) => publish('characteristics/'+name,value);
+            characteristic('orientationchanged',{orientation:0});
+            characteristic('touchinputenabledchanged',{touchInputEnabled:false});
+            characteristic('clientdevicecapabilities',{});
+            const width = 1920, height = 1080;
+            characteristic('dimensionschanged',{horizontal:width,vertical:height,preferredWidth:width,
+                preferredHeight:height,safeAreaLeft:0,safeAreaTop:0,safeAreaRight:width,
+                safeAreaBottom:height,supportsCustomResolution:true});
+        };
         pc.addTransceiver('audio',{direction:'sendrecv'});
         pc.addTransceiver('video',{direction:'recvonly'});
         await pc.setLocalDescription(await pc.createOffer());
@@ -86,6 +115,16 @@ final class MediaPeer: NSObject, PlaybackPeer {
             if waiting > 30 { throw Failure.timeout }
             try await Task.sleep(for:.seconds(1))
         }
+    }
+
+    func sendPad(_ pad: PadSample, sequence: UInt32, milliseconds: Double) async throws {
+        let bytes = pad.packet(sequence: sequence, milliseconds: milliseconds)
+        _ = try await run("""
+        const channel = channels.input;
+        if (channel.readyState !== 'open') throw Error('Input unavailable');
+        channel.send(new Uint8Array(bytes));
+        return 'ok';
+        """, arguments: ["bytes": Array(bytes).map(Int.init)])
     }
 
     func close() async {

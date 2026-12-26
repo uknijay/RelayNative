@@ -15,6 +15,29 @@ struct Check {
         print("Audio/video peer offer created")
         let answer = try await renderer.surface.callAsyncJavaScript("""
         const sender = window.sender = new RTCPeerConnection();
+        window.adverts = [];
+        sender.ondatachannel = ({channel}) => {
+            if (channel.label === 'input') {
+                channel.binaryType = 'arraybuffer';
+                channel.onmessage = e => {
+                    const data = new DataView(e.data);
+                    window.inputVerified = data.byteLength === 38 && data.getUint16(16,true) === 16;
+                };
+            }
+            if (channel.label !== 'message' || channel.protocol !== 'messageV1') return;
+            channel.onmessage = ({data}) => {
+                const m = JSON.parse(data);
+                if (m.type === 'Handshake' && m.version === 'messageV1' && m.id && m.cv) {
+                    channel.send('invalid');
+                    for (const version of ['wrong','messageV1','messageV1'])
+                        channel.send(JSON.stringify({type:'HandshakeAck',version}));
+                } else if (m.type === 'Message') {
+                    adverts.push(m.target);
+                    if (m.target === '/streaming/characteristics/dimensionschanged')
+                        window.requested = JSON.parse(m.content).preferredWidth;
+                }
+            };
+        };
         await sender.setRemoteDescription({type:'offer',sdp:offer});
         const canvas = document.createElement('canvas');
         canvas.width = 320; canvas.height = 180;
@@ -37,15 +60,25 @@ struct Check {
         let data = String(decoding:try JSONEncoder().encode(ice),as:UTF8.self)
         _ = try await renderer.surface.callAsyncJavaScript("for(const c of JSON.parse(list)) await sender.addIceCandidate(c);return true;",arguments:["list":data],in:nil,contentWorld:.page)
         for _ in 0..<60 {
-            let result = try await renderer.surface.evaluateJavaScript("document.querySelector('video').videoWidth===320 && document.querySelector('video').currentTime>0.15")
+            let result = try await renderer.surface.evaluateJavaScript("window.requested===1920 && adverts.length===6 && document.querySelector('video').videoWidth===320 && document.querySelector('video').currentTime>0.15")
             if result as? Bool == true {
-                print("Local WebRTC media received and playing at 320 pixels wide")
-                await renderer.close()
-                return
+                print("Message handshake verified. Local WebRTC media received and playing at 320 pixels wide")
+                var pad = PadSample()
+                pad.pressed = [.a]
+                try await renderer.sendPad(pad,sequence: 0,milliseconds: 1)
+                for _ in 0..<30 {
+                    if try await renderer.surface.evaluateJavaScript("window.inputVerified === true") as? Bool == true {
+                        print("Local synthetic controller report received")
+                        await renderer.close()
+                        return
+                    }
+                    try await Task.sleep(for:.milliseconds(50))
+                }
+                exit(4)
             }
             try await Task.sleep(for:.milliseconds(150))
         }
-        print("No local video")
+        print("Video or message negotiation failed")
         exit(3)
     }
 }
