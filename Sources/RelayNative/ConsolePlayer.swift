@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WebKit
 import RelayCore
@@ -152,6 +153,13 @@ struct ConsolePlayer: View {
                 Label("Relay · Direct",systemImage:"gamecontroller.circle.fill").font(.title2.bold()).foregroundStyle(.mint)
                 Spacer()
                 if session.peer != nil {
+                    Button {
+                        NSApp.keyWindow?.toggleFullScreen(nil)
+                    } label: {
+                        Label("Toggle Full Screen",systemImage:"arrow.up.left.and.arrow.down.right")
+                            .labelStyle(.iconOnly)
+                    }
+                    .help("Enter or exit full screen")
                     Button("Disconnect") { session.disconnect() }
                 } else if session.busy || session.service != nil {
                     Button(session.busy ? "Cancel" : "Sign out") {
