@@ -1,4 +1,6 @@
-# Relay Native
+![Relay Native — Xbox Remote Play for Mac](Branding/Header.png)
+
+[Releases](https://github.com/uknijay/RelayNative/releases) · [Sign-in guide](Docs/SignIn.md) · [Performance testing](Docs/Performance.md) · [MIT license](LICENSE)
 
 Stream your own Xbox to your Mac. Relay Native is an independent Swift project with a console picker, a WebKit video receiver, and live playback statistics. It targets macOS 13 and newer.
 
@@ -14,7 +16,7 @@ Stream your own Xbox to your Mac. Relay Native is an independent Swift project w
 1. Turn on Remote Features on your Xbox.
 2. Register a Microsoft public client for personal accounts. The [sign-in guide](Docs/SignIn.md) walks through the configuration.
 3. Open Relay Native, choose **Direct · Preview**, and enter the public application ID. Sign in through Microsoft's device page, then select your console.
-4. Use the fullscreen button beside **Disconnect** to expand the player. Use it again to return to the window.
+4. Use the fullscreen button beside **Disconnect** to expand the player. Press Escape to return to the window.
 5. To play during this preview, use a controller connected to the Xbox. The performance readout shows the negotiated resolution and decoded frame rate.
 
 Direct playback is experimental. The Series S test has reproduced a disconnect at around one minute. You can also open Microsoft's Remote Play page from the app using **Xbox Remote Play · Web**.
@@ -41,6 +43,10 @@ The build script creates a locally signed app for the build machine. Local diagn
 * [Measurement plan](Docs/Performance.md) explains what would demonstrate a real improvement.
 * [RelayCore](Sources/RelayCore) handles UDP discovery and response parsing. The link probe currently uses macOS route and ping tools. A future iOS app would need a platform-specific probe.
 * [RelayNative](Sources/RelayNative) presents the results using SwiftUI and Charts. Standard system controls adopt the host OS appearance.
+
+## Visual identity
+
+The mint R contains a play button. Its editable AppKit paths live in [Brand.swift](Scripts/Brand.swift). Run `swift Scripts/Brand.swift` from the repository root to regenerate both PNGs. Packaging builds the Finder and Dock icon from the same mark.
 
 ## Contributing
 

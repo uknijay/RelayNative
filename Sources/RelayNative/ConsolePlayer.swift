@@ -144,17 +144,29 @@ private final class ConsoleSession: ObservableObject {
 }
 
 struct ConsolePlayer: View {
+    @State private var fullscreen = false
+    private var immersive: Bool { fullscreen && session.peer != nil }
+
+    private func togglePlayer() {
+        guard let window = session.peer?.surface.window else { return }
+        window.collectionBehavior.remove([.fullScreenNone, .fullScreenAuxiliary])
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.toggleFullScreen(nil)
+    }
+
     @State private var remember = false
     @StateObject private var session = ConsoleSession()
     @State private var clientID = Bundle.main.object(forInfoDictionaryKey: "RelayClientID") as? String ?? ""
     var body: some View {
         VStack(spacing:18) {
+            if !immersive {
             HStack {
-                Label("Relay · Direct",systemImage:"gamecontroller.circle.fill").font(.title2.bold()).foregroundStyle(.mint)
+                Image("Relay").resizable().frame(width:42,height:42).accessibilityHidden(true)
+                Text("Relay Direct").font(.title2.bold())
                 Spacer()
                 if session.peer != nil {
                     Button {
-                        session.peer?.surface.window?.toggleFullScreen(nil)
+                        togglePlayer()
                     } label: {
                         Label("Toggle Full Screen",systemImage:"arrow.up.left.and.arrow.down.right")
                             .labelStyle(.iconOnly)
@@ -169,8 +181,12 @@ struct ConsolePlayer: View {
                 }
             }
             Text(session.status).monospacedDigit().foregroundStyle(.secondary)
+            }
             if let peer = session.peer {
                 VideoSurface(peer:peer).id(ObjectIdentifier(peer))
+                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .ignoresSafeArea(edges: immersive ? .all : [])
+                    .onExitCommand { if immersive { togglePlayer() } }
             } else if !session.code.isEmpty {
                 Text(session.code).font(.largeTitle.monospaced()).textSelection(.enabled)
                 Link("Open Microsoft device sign-in",destination:URL(string:"https://www.microsoft.com/link")!)
@@ -209,6 +225,21 @@ struct ConsolePlayer: View {
                     }.padding(4)
                 }
             }
-        }.padding(24).frame(minWidth:750,minHeight:450).onDisappear { session.reset() }
+        }
+        .padding(immersive ? 0 : 24)
+        .frame(minWidth:750,minHeight:450)
+        .background(immersive ? Color.black : Color.clear)
+        .onReceive(NotificationCenter.default.publisher(for:NSWindow.didEnterFullScreenNotification)) { event in
+            guard let window = event.object as? NSWindow, window === session.peer?.surface.window else { return }
+            fullscreen = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for:NSWindow.didExitFullScreenNotification)) { event in
+            guard let window = event.object as? NSWindow, window === session.peer?.surface.window else { return }
+            fullscreen = false
+        }
+        .onChange(of:session.peer) { peer in
+            if peer == nil { fullscreen = false }
+        }
+        .onDisappear { session.reset() }
     }
 }

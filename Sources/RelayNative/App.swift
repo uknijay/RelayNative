@@ -37,11 +37,14 @@ struct Lab: View {
                         context.stroke(path,with:.color(.mint.opacity(0.35)),lineWidth: 3)
                     }
                 }.accessibilityHidden(true)
-                VStack(alignment:.leading,spacing:10) {
-                    Label("RELAY  /  NATIVE",systemImage:"waveform").font(.headline).foregroundStyle(.mint)
+                HStack(spacing:14) {
+                    Image("Relay").resizable().frame(width:98,height:98).accessibilityHidden(true)
+                    VStack(alignment:.leading,spacing:6) {
+                    Text("Relay Native").font(.headline).foregroundStyle(.mint)
                     Text("Console connection").font(.system(size:32,weight:.semibold))
                     Text("Check the route from this Mac to your Xbox.").font(.body)
-                }.foregroundStyle(.white).padding(26)
+                    }
+                }.foregroundStyle(.white).padding(20)
             }.frame(height:150).clipShape(RoundedRectangle(cornerRadius:22))
             HStack {
                 TextField("Xbox IPv4 address",text:$ip).textFieldStyle(.roundedBorder)
