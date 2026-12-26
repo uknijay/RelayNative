@@ -18,5 +18,9 @@ cat >"$app/Contents/Info.plist" <<'PLIST'
 <key>NSLocalNetworkUsageDescription</key><string>Find your Xbox on local Wi-Fi and Ethernet networks and measure its response time.</string>
 </dict></plist>
 PLIST
+if [[ -n "${RELAY_CLIENT_ID:-}" ]]; then
+    [[ "$RELAY_CLIENT_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] || exit 2
+    plutil -insert RelayClientID -string "$RELAY_CLIENT_ID" "$app/Contents/Info.plist"
+fi
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

@@ -88,7 +88,7 @@ private final class ConsoleSession: ObservableObject {
 
 struct ConsolePlayer: View {
     @StateObject private var session = ConsoleSession()
-    @AppStorage("relayPublicClientID") private var clientID = ""
+    @State private var clientID = Bundle.main.object(forInfoDictionaryKey: "RelayClientID") as? String ?? ""
     var body: some View {
         VStack(spacing:18) {
             HStack {
@@ -107,11 +107,13 @@ struct ConsolePlayer: View {
             } else if session.busy {
                 ProgressView()
             } else if session.consoles.isEmpty {
-                TextField("Public application ID (UUID)",text:$clientID).frame(maxWidth:360)
+                if Bundle.main.object(forInfoDictionaryKey: "RelayClientID") == nil {
+                    TextField("Public application ID (UUID)",text:$clientID).frame(maxWidth:360)
+                }
                 Button("Sign in with Microsoft") {
                     if let id = UUID(uuidString:clientID) { session.signIn(id) }
                 }.disabled(UUID(uuidString:clientID) == nil).buttonStyle(.borderedProminent)
-                Text("Developer preview · Use a registered public client ID. Never enter a password or secret here.").font(.caption)
+                Text("Developer preview · Check that Microsoft shows the expected app before approving.").font(.caption)
             } else {
                 ForEach(session.consoles) { console in
                     Button("Connect to " + console.name) { session.play(console) }
