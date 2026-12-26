@@ -15,7 +15,7 @@ Stream your own Xbox to your Mac. Relay Native is an independent Swift project w
 
 1. Turn on Remote Features on your Xbox.
 2. Register a Microsoft public client for personal accounts. The [sign-in guide](Docs/SignIn.md) walks through the configuration.
-3. Open Relay Native, choose **Direct · Preview**, and enter the public application ID. Sign in through Microsoft's device page, then select your console.
+3. Open Relay Native, choose **Direct · Preview**, and enter the public application ID. Sign in through Microsoft's device page, then select your console. Leave **Remember me** checked to reopen Direct with your account. Sign out from the account menu.
 4. Use the fullscreen button beside **Disconnect** to expand the player. Press Escape to return to the window.
 5. To play during this preview, use a controller connected to the Xbox. The performance readout shows the negotiated resolution and decoded frame rate.
 

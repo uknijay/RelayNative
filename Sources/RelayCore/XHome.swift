@@ -56,7 +56,13 @@ public struct XHomeICECandidate: Codable, Equatable, Sendable {
 }
 
 /// HTTPS signaling for an already authorized Remote Play account.
+public actor XboxProfile {
+    public private(set) var gamertag: String?
+    func update(_ name: String?) { gamertag = name }
+}
+
 public struct XHomeService: HomeService {
+    public let profile = XboxProfile()
     public typealias TokenProvider = @Sendable () async throws -> String
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 

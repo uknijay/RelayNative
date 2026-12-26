@@ -49,25 +49,27 @@ public enum XboxExchange {
             throw XboxExchangeError.missingRegion
         }
         var api = try XHomeService(baseURL: region.baseUri, streamingToken: { stream.gsToken }, userToken: transferToken)
-        api.accountList = { try await linkedConsoles(user.token, transport: transport) }
+        let profile = api.profile
+        api.accountList = { try await linkedConsoles(user.token, profile:profile, transport: transport) }
         return api
     }
 
     private struct Linked: Decodable { let result: [XHomeConsole] }
     private struct AccountTicket: Decodable {
         struct Claims: Decodable {
-            struct Identity: Decodable { let uhs: String }
+            struct Identity: Decodable { let uhs: String; let gtg: String? }
             let xui: [Identity]
         }
         let Token: String
         let DisplayClaims: Claims
     }
 
-    private static func linkedConsoles(_ user: String, transport: XHomeService.Transport) async throws -> [XHomeConsole] {
+    private static func linkedConsoles(_ user: String, profile: XboxProfile, transport: XHomeService.Transport) async throws -> [XHomeConsole] {
         let payload = XSTSRequest(properties: .init(userTokens: [user]), relyingParty: "http://xboxlive.com")
         let ticket: AccountTicket = try await post(.authorize, payload, transport)
         guard let hash = ticket.DisplayClaims.xui.first?.uhs, usableToken(hash),
               usableToken(ticket.Token) else { throw XboxExchangeError.invalidResponse }
+        await profile.update(ticket.DisplayClaims.xui.first?.gtg)
         let url = URL(string: "https://xccs.xboxlive.com/lists/devices?queryCurrentDevice=false&includeStorageDevices=false")!
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("XBL3.0 x=\(hash);\(ticket.Token)", forHTTPHeaderField: "Authorization")

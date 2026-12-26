@@ -3,7 +3,7 @@ import Security
 
 struct LoginStore: Sendable {
     let id: UUID
-    enum Failure: Error { case keychain }
+    enum Failure: Error { case keychain, missing }
     private var query: [String:Any] {
         [kSecClass as String:kSecClassGenericPassword,
          kSecAttrService as String:"io.github.uknijay.relaynative.microsoft",
@@ -13,7 +13,9 @@ struct LoginStore: Sendable {
         var request = query
         request[kSecReturnData as String] = true
         var item: CFTypeRef?
-        guard SecItemCopyMatching(request as CFDictionary,&item) == errSecSuccess,
+        let status = SecItemCopyMatching(request as CFDictionary,&item)
+        if status == errSecItemNotFound { throw Failure.missing }
+        guard status == errSecSuccess,
               let data = item as? Data, let token = String(data:data,encoding:.utf8),
               !token.isEmpty else { throw Failure.keychain }
         return token
