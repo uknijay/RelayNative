@@ -69,6 +69,14 @@ struct Check {
                 for _ in 0..<30 {
                     if try await renderer.surface.evaluateJavaScript("window.inputVerified === true") as? Bool == true {
                         print("Local synthetic controller report received")
+                        var summary = ""
+                        renderer.onStats = { summary = $0 }
+                        let monitor = Task { try await renderer.playUntilClosed() }
+                        try await Task.sleep(for:.milliseconds(2400))
+                        monitor.cancel()
+                        _ = await monitor.result
+                        guard summary.hasPrefix("320 × ") else { exit(5) }
+                        print("Local video stats: " + summary)
                         await renderer.close()
                         return
                     }

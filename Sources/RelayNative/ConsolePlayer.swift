@@ -103,6 +103,7 @@ private final class ConsoleSession: ObservableObject {
     func play(_ console: XHomeConsole) {
         guard let service, !busy else { return }
         let receiver = MediaPeer()
+        receiver.onStats = { [weak self] summary in self?.status = summary }
         peer = receiver
         busy = true
         status = "Experimental session · \(console.name)"
@@ -147,7 +148,7 @@ struct ConsolePlayer: View {
                     }
                 }
             }
-            Text(session.status).foregroundStyle(.secondary)
+            Text(session.status).monospacedDigit().foregroundStyle(.secondary)
             if let peer = session.peer {
                 VideoSurface(peer:peer)
             } else if !session.code.isEmpty {

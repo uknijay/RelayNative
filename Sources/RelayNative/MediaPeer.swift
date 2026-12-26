@@ -5,6 +5,7 @@ import RelayCore
 @MainActor
 final class MediaPeer: NSObject, PlaybackPeer {
     enum Failure: Error { case invalidResult, disconnected, timeout }
+    var onStats: ((String) -> Void)?
     let surface: WKWebView
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -107,11 +108,37 @@ final class MediaPeer: NSObject, PlaybackPeer {
         while true {
             let state = try await run("""
             if (['closed','failed','disconnected'].includes(peer.connectionState)) return peer.connectionState;
-            return document.querySelector('video').readyState >= 2 ? 'playing' : 'waiting';
+            const video = document.querySelector('video');
+            if (video.readyState < 2 || peer.connectionState === 'disconnected') return 'waiting';
+            const parts = [video.videoWidth + ' × ' + video.videoHeight];
+            try {
+                const stats = await peer.getStats();
+                stats.forEach(r => {
+                    if (r.type !== 'inbound-rtp' || (r.kind || r.mediaType) !== 'video') return;
+                    const old = window.previousVideo;
+                    window.previousVideo = r;
+                    if (old && old.id === r.id && r.timestamp > old.timestamp) {
+                        const ms = r.timestamp - old.timestamp;
+                        const fps = (r.framesDecoded - old.framesDecoded) * 1000 / ms;
+                        const rate = (r.bytesReceived - old.bytesReceived) * 0.008 / ms;
+                        if (Number.isFinite(fps) && fps >= 0) parts.push(fps.toFixed(1) + ' decoded fps');
+                        if (Number.isFinite(rate) && rate >= 0) parts.push(rate.toFixed(1) + ' Mbps');
+                    }
+                    if (Number.isFinite(r.framesDropped)) parts.push(r.framesDropped + ' dropped total');
+                });
+            } catch {}
+            return 'playing:' + parts.join(' · ');
             """)
             if state == "closed" { return }
             if state == "failed" { throw Failure.disconnected }
-            waiting = state == "playing" ? 0 : waiting + 1
+            try Task.checkCancellation()
+            if state.hasPrefix("playing:") {
+                waiting = 0
+                onStats?(String(state.dropFirst(8)))
+            } else {
+                waiting += 1
+                onStats?("Waiting for video…")
+            }
             if waiting > 30 { throw Failure.timeout }
             try await Task.sleep(for:.seconds(1))
         }
