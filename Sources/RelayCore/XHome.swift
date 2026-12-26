@@ -1,6 +1,7 @@
 import Foundation
 
 public enum XHomeError: Error, Equatable {
+    case discoveryFailed(String,String)
     case invalidEndpoint
     case invalidSession
     case invalidToken
@@ -15,6 +16,17 @@ public struct XHomeConsole: Decodable, Equatable, Sendable, Identifiable {
     public let consoleType: String?
     public let powerState: String?
     public var id: String { serverId }
+    private enum Keys: String, CodingKey { case serverId, id, name, deviceName, consoleType, powerState }
+    public init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: Keys.self)
+        guard let key = (try? row.decode(String.self, forKey: .serverId)) ?? (try? row.decode(String.self, forKey: .id)),
+              !key.isEmpty else { throw XHomeError.invalidResponse }
+        serverId = key
+        consoleType = try? row.decode(String.self, forKey: .consoleType)
+        powerState = try? row.decode(String.self, forKey: .powerState)
+        let label = (try? row.decode(String.self, forKey: .name)) ?? (try? row.decode(String.self, forKey: .deviceName))
+        name = label ?? consoleType ?? "Xbox"
+    }
 }
 
 public struct XHomeICECandidate: Codable, Equatable, Sendable {
@@ -48,6 +60,7 @@ public struct XHomeService: HomeService {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private static let root = "/v5/sessions/home"
+    var accountList: (@Sendable () async throws -> [XHomeConsole])? = nil
     private let baseURL: URL
     private let locale: String
     private let streamingToken: TokenProvider
@@ -107,6 +120,20 @@ public struct XHomeService: HomeService {
     }
 
     public func discover() async throws -> [XHomeConsole] {
+        if let accountList {
+            do {
+                let consoles = try await accountList()
+                if !consoles.isEmpty { return consoles }
+            } catch {
+                try Task.checkCancellation()
+                do { return try await regionalList() }
+                catch let regional { throw XHomeError.discoveryFailed(String(describing: error as? XboxExchangeError ?? .requestFailed), String(describing: regional as? XHomeError ?? .invalidResponse)) }
+            }
+        }
+        return try await regionalList()
+    }
+
+    private func regionalList() async throws -> [XHomeConsole] {
         let data = try await request("GET", path: "/v6/servers/home", query: "mr=50",
                                      device: Self.playDevice)
         return try decode(ConsoleResults.self, from: data).results

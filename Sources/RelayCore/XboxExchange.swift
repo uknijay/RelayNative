@@ -22,7 +22,7 @@ public enum XboxExchange {
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 15
         let session = URLSession(configuration: config, delegate: RefuseRedirects(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
+
         return try await service(accessToken: accessToken, transferToken: transferToken) { request in
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw XboxExchangeError.invalidResponse }
@@ -33,7 +33,7 @@ public enum XboxExchange {
     static func service(
         accessToken: String,
         transferToken: @escaping XHomeService.TokenProvider,
-        transport: XHomeService.Transport
+        transport: @escaping XHomeService.Transport
     ) async throws -> XHomeService {
         guard usableToken(accessToken) else { throw XboxExchangeError.invalidAccessToken }
 
@@ -48,7 +48,37 @@ public enum XboxExchange {
         guard let region = stream.offeringSettings.regions.first(where: \.isDefault) else {
             throw XboxExchangeError.missingRegion
         }
-        return try XHomeService(baseURL: region.baseUri, streamingToken: { stream.gsToken }, userToken: transferToken)
+        var api = try XHomeService(baseURL: region.baseUri, streamingToken: { stream.gsToken }, userToken: transferToken)
+        api.accountList = { try await linkedConsoles(user.token, transport: transport) }
+        return api
+    }
+
+    private struct Linked: Decodable { let result: [XHomeConsole] }
+    private struct AccountTicket: Decodable {
+        struct Claims: Decodable {
+            struct Identity: Decodable { let uhs: String }
+            let xui: [Identity]
+        }
+        let Token: String
+        let DisplayClaims: Claims
+    }
+
+    private static func linkedConsoles(_ user: String, transport: XHomeService.Transport) async throws -> [XHomeConsole] {
+        let payload = XSTSRequest(properties: .init(userTokens: [user]), relyingParty: "http://xboxlive.com")
+        let ticket: AccountTicket = try await post(.authorize, payload, transport)
+        guard let hash = ticket.DisplayClaims.xui.first?.uhs, usableToken(hash),
+              usableToken(ticket.Token) else { throw XboxExchangeError.invalidResponse }
+        let url = URL(string: "https://xccs.xboxlive.com/lists/devices?queryCurrentDevice=false&includeStorageDevices=false")!
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue("XBL3.0 x=\(hash);\(ticket.Token)", forHTTPHeaderField: "Authorization")
+        request.setValue("RemoteManagement", forHTTPHeaderField: "skillplatform")
+        request.setValue("4", forHTTPHeaderField: "x-xbl-contract-version")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data,status) = try await transport(request)
+        try Task.checkCancellation()
+        guard status == 200 else { throw XboxExchangeError.httpStatus(status) }
+        guard let list = try? JSONDecoder().decode(Linked.self, from: data) else { throw XboxExchangeError.invalidResponse }
+        return list.result
     }
 
     private static func usableToken(_ value: String) -> Bool {
@@ -118,7 +148,7 @@ public enum XboxExchange {
 
     private struct XSTSRequest: Encodable {
         let properties: Properties
-        let relyingParty = "http://gssv.xboxlive.com/"
+        var relyingParty = "http://gssv.xboxlive.com/"
         let tokenType = "JWT"
 
         enum CodingKeys: String, CodingKey {

@@ -65,3 +65,19 @@ private actor ExchangeFixture {
     }
     #expect(await redirect.requests.count == 1)
 }
+
+@Test func linkedDeviceUsesAccountTicket() async throws {
+    let host = ExchangeFixture([
+        (200, #"{"Token":"user"}"#),
+        (200, #"{"Token":"stream-ticket"}"#),
+        (200, #"{"gsToken":"stream","offeringSettings":{"regions":[{"isDefault":true,"baseUri":"https://uks.core.gssv-play-prodxhome.xboxlive.com"}]}}"#),
+        (200, #"{"Token":"account-ticket","DisplayClaims":{"xui":[{"uhs":"123"}]}}"#),
+        (200, #"{"result":[{"id":"console-id","name":"Living Room","powerState":"On"}]}"#)
+    ])
+    let api = try await XboxExchange.service(accessToken:"test",transferToken:{"unused"},transport:{ try await host.send($0) })
+    let list = try await api.discover()
+    #expect(list.first?.serverId == "console-id")
+    let last = await host.requests.last
+    #expect(last?.url?.host == "xccs.xboxlive.com")
+    #expect(last?.value(forHTTPHeaderField:"Authorization") == "XBL3.0 x=123;account-ticket")
+}
