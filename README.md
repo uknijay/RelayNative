@@ -2,7 +2,9 @@
 
 A Mac client project for connecting to your own Xbox. An independent Swift implementation, built for macOS 13 and newer. No Electron dependency or shared credentials with other apps.
 
-**Today you can find an Xbox and test its local network connection.** This preview does not sign in, stream video or send controller input. Keep your current player installed.
+**Two paths are under development.** Choose **Xbox Remote Play · Web** to open Microsoft's [Remote Play](https://www.xbox.com/remoteplay) in a separate WebKit window. Sign in on the Microsoft page and select your console. This path uses the Xbox website for authentication, video and input. Browser compatibility and end-to-end playback are still being tested. The toolbar includes a browser fallback. Keep your existing player installed.
+
+The independent Swift client can discover consoles on the LAN and measure network timing. Its HTTPS signaling and WebRTC receiver are under test separately. The Swift client cannot yet sign in and play a game independently.
 
 ## Try it
 
@@ -18,7 +20,7 @@ open ".build/Relay Native.app"
 3. If nothing appears, enter the console's private IPv4 address from Xbox network settings. Broadcasts may be blocked by guest networks.
 4. Select **Test connection**. Compare the median and 95th percentile across repeated runs. The interface is the route at the start of the test. A bridge may have multiple members. Missed ICMP replies alone cannot establish video packet loss.
 
-The build script creates a locally signed app for the build machine. No account, telemetry, packet capture or administrator access is required. Local addresses and names stay in memory.
+The build script creates a locally signed app for the build machine. Local diagnostics require no account, packet capture or administrator access. The optional web player connects to Microsoft and stores web session data in the app’s WebKit profile. Sign out through Xbox when finished on shared Macs. The Swift signaling layer does not read the web player’s cookies.
 
 ## How the pieces fit
 
@@ -33,6 +35,8 @@ Run `Scripts/test.sh` using Xcode 16 or newer. Set `RELAY_TEST_XBOX` to a privat
 
 Please open small pull requests with a reproducible test and the reason for the change. Use synthetic protocol fixtures. Never commit account data, console identifiers, tokens, raw network captures or private addresses from actual sessions. Report performance with hardware, software versions, matched settings and run duration.
 
-Next milestones are authorized Microsoft sign-in, session provisioning, WebRTC negotiation and a first decoded frame. Audio, input and sustainable frame pacing follow. The shared core is intended to remain independent of the Mac UI.
+Run `Scripts/peer-check.sh` in a graphical Mac session to send generated moving video between two local WebRTC peers. The check requires the receiving video to reach 320 pixels wide and advance in time. It uses no Xbox account. Do not extrapolate Xbox performance from this check.
+
+Next milestones are an authorized native Microsoft sign-in provider, verified Xbox message and control handshakes, controller input and the first live console frame through the independent receiver. The shared core is intended to remain independent of the Mac UI.
 
 MIT licensed. Unofficial project, unaffiliated with Microsoft or Xbox.
