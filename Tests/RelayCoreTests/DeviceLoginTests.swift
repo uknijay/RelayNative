@@ -31,3 +31,13 @@ private actor LoginMock {
     let login = DeviceLogin(clientID:UUID(),transport:{ _ in (Data(#"{"error":"invalid_client"}"#.utf8),400) },pause:{ _ in })
     await #expect(throws:LoginFailure.registration) { _ = try await login.authorize { _ in } }
 }
+
+@Test func refreshRotatesSavedCredential() async throws {
+    let login = DeviceLogin(clientID:UUID(),transport:{ request in
+        #expect(request.url?.host == "login.microsoftonline.com")
+        #expect(String(decoding:request.httpBody!,as:UTF8.self).contains("refresh_token=test%2Bvalue"))
+        return (Data(#"{"access_token":"access","refresh_token":"rotated"}"#.utf8),200)
+    },pause:{ _ in })
+    let pair = try await login.renew("test+value")
+    #expect(pair.1 == "rotated")
+}

@@ -84,8 +84,20 @@ public struct DeviceLogin: Sendable {
         throw LoginFailure.expired
     }
 
-    public func signIn(show: @Sendable (String) async -> Void) async throws -> XHomeService {
-        let (access,refresh) = try await authorize(show:show)
+    func renew(_ token:String) async throws -> (String,String) {
+        let result = try await post(.poll,["grant_type":"refresh_token","refresh_token":token])
+        guard let access = result.access_token, !access.isEmpty else { throw LoginFailure.refused }
+        let next = result.refresh_token ?? token
+        guard !next.isEmpty else { throw LoginFailure.malformed }
+        return (access,next)
+    }
+
+    public func signIn(saved:String? = nil, save:(@Sendable (String) throws -> Void)? = nil, show: @Sendable (String) async -> Void) async throws -> XHomeService {
+        let (access,refresh): (String,String)
+        if let saved { (access,refresh) = try await renew(saved) }
+        else { (access,refresh) = try await authorize(show:show) }
+        try Task.checkCancellation()
+        try save?(refresh)
         return try await XboxExchange.service(accessToken:access) {
             let reply = try await post(.transfer,[
                 "grant_type":"refresh_token","refresh_token":refresh,

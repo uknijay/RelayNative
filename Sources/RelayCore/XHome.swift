@@ -5,6 +5,7 @@ public enum XHomeError: Error, Equatable {
     case invalidEndpoint
     case invalidSession
     case invalidToken
+    case malformedReply(String)
     case invalidResponse
     case httpStatus(Int)
     case exchangeTimedOut
@@ -144,8 +145,8 @@ public struct XHomeService: HomeService {
         let data = try await request("POST", path: Self.root + "/play",
                                      body: JSONEncoder().encode(payload), device: Self.playDevice)
         let response = try decode(PlayResponse.self, from: data)
-        guard let prefix = [Self.root + "/", "/v5/sessions/"].first(where: response.sessionPath.hasPrefix) else {
-            throw XHomeError.invalidResponse
+        guard let prefix = [Self.root + "/", "v5/sessions/home/", "/sessions/home/", "sessions/home/", "/v5/sessions/"].first(where: response.sessionPath.hasPrefix) else {
+            throw XHomeError.malformedReply("session path")
         }
         let id = String(response.sessionPath.dropFirst(prefix.count))
         _ = try sessionPath(id)
@@ -154,6 +155,7 @@ public struct XHomeService: HomeService {
 
     public func state(session: String) async throws -> String {
         let data = try await request("GET", path: sessionPath(session) + "/state")
+        if data.isEmpty { return "Provisioning" }
         return try decode(StateResponse.self, from: data).state
     }
 
@@ -175,7 +177,7 @@ public struct XHomeService: HomeService {
     public func exchangeSDP(session: String, offer: String) async throws -> String {
         let path = try sessionPath(session) + "/sdp"
         let answer: SDPAnswer = try await exchange(path: path, payload: SDPOffer(sdp: offer))
-        guard !answer.sdp.isEmpty else { throw XHomeError.invalidResponse }
+        guard !answer.sdp.isEmpty else { throw XHomeError.malformedReply("empty SDP") }
         return answer.sdp
     }
 
@@ -240,7 +242,7 @@ public struct XHomeService: HomeService {
 
     private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         do { return try JSONDecoder().decode(type, from: data) }
-        catch { throw XHomeError.invalidResponse }
+        catch { throw XHomeError.malformedReply(String(describing: T.self)) }
     }
 
     private static let deviceProfile = #"{"hw":{"make":"Microsoft","model":"unknown","sdktype":"web"},"os":{"name":"windows","ver":"22631.2715","platform":"desktop"},"displayInfo":{"dimensions":{"widthInPixels":1920,"heightInPixels":1080},"pixelDensity":{"dpiX":1,"dpiY":1}},"browser":{"browserName":"chrome","browserVersion":"130.0"}}"#

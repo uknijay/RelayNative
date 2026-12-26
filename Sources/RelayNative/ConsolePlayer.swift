@@ -29,13 +29,29 @@ private final class ConsoleSession: ObservableObject {
         status = "Signed out locally."
     }
 
-    func signIn(_ id: UUID) {
+    func forget(_ id: UUID) {
+        reset()
+        do { try LoginStore(id:id).forget(); status = "Saved sign-in removed." }
+        catch { status = "Could not remove the saved sign-in from Keychain." }
+    }
+
+    func disconnect() {
+        task?.cancel()
+        peer = nil
+        busy = false
+        status = "Choose a console."
+    }
+
+    func signIn(_ id: UUID, remember: Bool, resume: Bool = false) {
         reset()
         busy = true
         status = "Contacting Microsoft…"
         task = Task {
             do {
-                let api = try await DeviceLogin(clientID:id).signIn { [weak self] value in
+                let store = LoginStore(id:id)
+                let saved = resume ? try store.read() : nil
+                let save: @Sendable (String) throws -> Void = { token in try store.save(token) }
+                let api = try await DeviceLogin(clientID:id).signIn(saved:saved, save:remember ? save : nil) { [weak self] value in
                     await self?.display(value)
                 }
                 try Task.checkCancellation()
@@ -45,7 +61,9 @@ private final class ConsoleSession: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 code = ""
-                if let failure = error as? XboxExchangeError {
+                if error is LoginStore.Failure {
+                    status = "Keychain sign-in unavailable. Sign in with Microsoft to continue."
+                } else if let failure = error as? XboxExchangeError {
                     status = "Xbox authorization failed (\(failure)). Check the application’s Xbox access."
                 } else if let failure = error as? XHomeError {
                     status = "Could not initialize the Xbox region (\(failure))."
@@ -97,6 +115,10 @@ private final class ConsoleSession: ObservableObject {
                 guard !Task.isCancelled else { return }
                 if let failure = error as? XHomeError {
                     status = "Xbox session failed (\(failure))."
+                } else if let failure = error as? ProvisionError {
+                    status = "Console provisioning failed (\(failure))."
+                } else if let failure = error as? MediaPeer.Failure {
+                    status = "Media connection failed (\(failure))."
                 } else {
                     status = error is LoginFailure ? "Microsoft declined the console transfer request." : "Could not complete the console session."
                 }
@@ -108,6 +130,7 @@ private final class ConsoleSession: ObservableObject {
 }
 
 struct ConsolePlayer: View {
+    @State private var remember = false
     @StateObject private var session = ConsoleSession()
     @State private var clientID = Bundle.main.object(forInfoDictionaryKey: "RelayClientID") as? String ?? ""
     var body: some View {
@@ -115,8 +138,13 @@ struct ConsolePlayer: View {
             HStack {
                 Label("Relay · Direct",systemImage:"gamecontroller.fill").font(.title2.bold())
                 Spacer()
-                if session.busy || session.service != nil {
-                    Button(session.busy ? "Cancel and sign out" : "Sign out") { session.reset() }
+                if session.peer != nil {
+                    Button("Disconnect") { session.disconnect() }
+                } else if session.busy || session.service != nil {
+                    Button(session.busy ? "Cancel" : "Sign out") {
+                        if !session.busy, let id = UUID(uuidString:clientID) { session.forget(id) }
+                        else { session.reset() }
+                    }
                 }
             }
             Text(session.status).foregroundStyle(.secondary)
@@ -133,8 +161,15 @@ struct ConsolePlayer: View {
                 if Bundle.main.object(forInfoDictionaryKey: "RelayClientID") == nil {
                     TextField("Public application ID (UUID)",text:$clientID).frame(maxWidth:360)
                 }
+                Toggle("Save sign-in in this Mac’s Keychain",isOn:$remember).fixedSize()
+                if let id = UUID(uuidString:clientID) {
+                    HStack {
+                        Button("Use saved sign-in") { session.signIn(id,remember:true,resume:true) }
+                        Button("Forget saved sign-in") { session.forget(id) }
+                    }
+                }
                 Button("Sign in with Microsoft") {
-                    if let id = UUID(uuidString:clientID) { session.signIn(id) }
+                    if let id = UUID(uuidString:clientID) { session.signIn(id,remember:remember) }
                 }.disabled(UUID(uuidString:clientID) == nil).buttonStyle(.borderedProminent)
                 Text("Developer preview · Check that Microsoft shows the expected app before approving.").font(.caption)
             } else {

@@ -136,3 +136,19 @@ private actor XHomeFixture {
         #expect(info["dev"] != nil)
     }
 }
+
+@Test func relativeSessionPathsAndPendingState() async throws {
+    for path in ["v5/sessions/home/abc", "/sessions/home/abc", "sessions/home/abc"] {
+        let fixture = XHomeFixture([(200, "{\"sessionPath\":\"\(path)\"}"), (204,"")])
+        let api = try fixture.service()
+        let id = try await api.start(console:"fixture")
+        #expect(id == "abc")
+        #expect(try await api.state(session:id) == "Provisioning")
+        #expect(await fixture.requests.last?.url?.path == "/v5/sessions/home/abc/state")
+    }
+}
+
+@Test func rejectForeignSessionPath() async throws {
+    let api = try XHomeFixture([(200, #"{"sessionPath":"https://example.org/sessions/home/id"}"#)]).service()
+    await #expect(throws:XHomeError.malformedReply("session path")) { _ = try await api.start(console:"fixture") }
+}
