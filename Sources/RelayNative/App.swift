@@ -19,6 +19,8 @@ struct RelayNativeApp: App {
 
 struct Lab: View {
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("didShowEthernetGuide") private var didShowGuide = false
+    @State private var showGuide = false
     @State private var ip = ""
     @State private var consoles: [Console] = []
     @State private var busy = false
@@ -47,6 +49,7 @@ struct Lab: View {
                 }.foregroundStyle(.white).padding(20)
             }.frame(height:150).clipShape(RoundedRectangle(cornerRadius:22))
             HStack {
+                Button("Ethernet setup") { showGuide = true }
                 TextField("Xbox IPv4 address",text:$ip).textFieldStyle(.roundedBorder)
                     .onChange(of:ip) { _ in report = nil }
                 if !consoles.isEmpty {
@@ -90,6 +93,12 @@ struct Lab: View {
                 }.controlSize(.large).buttonStyle(.borderedProminent).tint(Color(red:0.02,green:0.43,blue:0.23))
             }
         }.padding(28)
+        .onAppear {
+            if !didShowGuide { showGuide = true }
+        }
+        .sheet(isPresented:$showGuide,onDismiss:{ didShowGuide = true }) {
+            EthernetGuide()
+        }
     }
     func ms(_ value: Double?) -> String { value.map { String(format:"%.1f ms",$0) } ?? "—" }
     func metric(_ label:String,_ value:String) -> some View {

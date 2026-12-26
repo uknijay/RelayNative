@@ -21,6 +21,10 @@ Stream your own Xbox to your Mac. Relay Native is an independent Swift project w
 
 Direct playback is experimental. The Series S test has reproduced a disconnect at around one minute. You can also open Microsoft's Remote Play page from the app using **Xbox Remote Play · Web**.
 
+## Ethernet setup
+
+Choose **Ethernet setup** to reopen the first-run walkthrough. With your Mac on Wi-Fi, cable the Xbox directly to the Mac and select the matching Ethernet adapter in **System Settings → General → Sharing → Internet Sharing**. macOS asks you to enable sharing. The adapter indicator shows link status. Use **Find Xbox** and **Test connection** to check the console route. [Apple’s sharing instructions](https://support.apple.com/guide/mac-help/mchlp1540/mac)
+
 ## Build from source
 
 Use a Mac with a Swift 6 toolchain and a recent macOS SDK. The preview ZIP is built for Apple silicon and ad hoc signed. The deployment target is macOS 13. Runtime testing so far used a newer macOS version. Direct setup requires your own Microsoft public client registration.
@@ -29,6 +33,8 @@ Use a Mac with a Swift 6 toolchain and a recent macOS SDK. The preview ZIP is bu
 Scripts/package.sh
 open ".build/Relay Native.app"
 ```
+
+## Test your local connection
 
 1. Turn on your console and connect it to the same local network as your Mac. If you already share Wi-Fi via Ethernet, keep the cable connected.
 2. Choose **Find Xbox** and allow local network access if macOS asks. Discovery sends two SmartGlass queries per eligible IPv4 broadcast address on UDP 5050. A reply is an unverified device advertisement.
