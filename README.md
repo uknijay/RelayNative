@@ -1,12 +1,24 @@
 # Relay Native
 
-A Mac client project for connecting to your own Xbox. An independent Swift implementation, built for macOS 13 and newer. No Electron dependency or shared credentials with other apps.
+Stream your own Xbox to your Mac. Relay Native is an independent Swift project with a console picker, a WebKit video receiver, and live playback statistics. It targets macOS 13 and newer.
 
-**Two paths are under development.** Choose **Xbox Remote Play · Web** to open Microsoft's [Remote Play](https://www.xbox.com/remoteplay) in a separate WebKit window. Sign in on the Microsoft page and select your console. This path uses the Xbox website for authentication, video and input. Browser compatibility and end-to-end playback are still being tested. The toolbar includes a browser fallback. Keep your existing player installed.
+| Feature | Preview status |
+| --- | --- |
+| Microsoft sign-in and linked console picker | Verified with an Xbox Series S |
+| Live Xbox video | 1080p at roughly 60 decoded fps observed on Ethernet |
+| Session recovery | One automatic reconnect after a failed media session |
+| Mac-connected controllers and sustained gameplay | In development |
 
-The independent Swift client can discover consoles on the LAN and measure network timing. It handles HTTPS signaling in Swift and renders video through a local WebKit WebRTC receiver. The [Direct preview](Docs/SignIn.md) connects those components with device login. A live Series S test displayed the Xbox dashboard in Direct. Sustained gameplay, audio and Mac controller input still need verification.
+## Getting started
 
-## Try it
+1. Turn on Remote Features on your Xbox.
+2. Register a Microsoft public client for personal accounts. The [sign-in guide](Docs/SignIn.md) walks through the configuration.
+3. Open Relay Native, choose **Direct · Preview**, and enter the public application ID. Sign in through Microsoft's device page, then select your console.
+4. To play during this preview, use a controller connected to the Xbox. The performance readout shows the negotiated resolution and decoded frame rate.
+
+Direct playback is experimental. The Series S test has reproduced a disconnect at around one minute. You can also open Microsoft's Remote Play page from the app using **Xbox Remote Play · Web**.
+
+## Build from source
 
 Use a Mac with a Swift 6 toolchain and a recent macOS SDK.
 

@@ -100,7 +100,7 @@ private final class ConsoleSession: ObservableObject {
         code = value
         status = "Enter this code only on Microsoft’s device sign-in page. Check the app name before approving."
     }
-    func play(_ console: XHomeConsole) {
+    func play(_ console: XHomeConsole, retrying: Bool = false) {
         guard let service, !busy else { return }
         let receiver = MediaPeer()
         let log = SessionLog()
@@ -109,7 +109,7 @@ private final class ConsoleSession: ObservableObject {
         receiver.onStats = { [weak self] summary in self?.status = summary }
         peer = receiver
         busy = true
-        status = "Experimental session · \(console.name)"
+        status = retrying ? "Reconnecting to \(console.name)…" : "Connecting to \(console.name)…"
         task = Task {
             do {
                 try await service.play(consoleID: console.id,peer: receiver, report: log.write)
@@ -124,6 +124,13 @@ private final class ConsoleSession: ObservableObject {
                 } else if let failure = error as? ProvisionError {
                     status = "Console provisioning failed (\(failure))."
                 } else if let failure = error as? MediaPeer.Failure {
+                    if !retrying, failure == .disconnected || failure == .timeout {
+                        log.write("retrying after media failure")
+                        busy = false
+                        peer = nil
+                        play(console,retrying:true)
+                        return
+                    }
                     status = "Media connection failed (\(failure))."
                 } else {
                     status = error is LoginFailure ? "Microsoft declined the console transfer request." : "Could not complete the console session."
@@ -142,7 +149,7 @@ struct ConsolePlayer: View {
     var body: some View {
         VStack(spacing:18) {
             HStack {
-                Label("Relay · Direct",systemImage:"gamecontroller.fill").font(.title2.bold())
+                Label("Relay · Direct",systemImage:"gamecontroller.circle.fill").font(.title2.bold()).foregroundStyle(.mint)
                 Spacer()
                 if session.peer != nil {
                     Button("Disconnect") { session.disconnect() }
@@ -179,8 +186,18 @@ struct ConsolePlayer: View {
                 }.disabled(UUID(uuidString:clientID) == nil).buttonStyle(.borderedProminent)
                 Text("Developer preview · Check that Microsoft shows the expected app before approving.").font(.caption)
             } else {
-                ForEach(session.consoles) { console in
-                    Button("Connect to " + console.name) { session.play(console) }
+                ScrollView {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:180),spacing:16)],spacing:16) {
+                        ForEach(session.consoles) { console in
+                            Button {
+                                session.play(console)
+                            } label: {
+                                ConsoleTile(console:console)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Connect to " + console.name)
+                        }
+                    }.padding(4)
                 }
             }
         }.padding(24).frame(minWidth:750,minHeight:450).onDisappear { session.reset() }

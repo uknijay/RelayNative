@@ -52,12 +52,22 @@ final class MediaPeer: NSObject, PlaybackPeer {
         let serial = 0, acknowledged = false;
         const send = fields => bus.send(JSON.stringify({...fields,id:uuid(),cv:correlation+'.'+(++serial)}));
         bus.onopen = () => send({type:'Handshake',version:bus.protocol});
+        const input = channels.input;
+        const sendInputMetadata = () => {
+            if (!acknowledged || input.readyState !== 'open') return;
+            const metadata = new DataView(new ArrayBuffer(15));
+            metadata.setUint16(0,8,true);
+            metadata.setFloat64(6,performance.now(),true);
+            input.send(metadata.buffer);
+        };
+        input.onopen = sendInputMetadata;
         bus.onmessage = event => {
             if (acknowledged || typeof event.data !== 'string' || event.data.length > 4096) return;
             let ack;
             try { ack = JSON.parse(event.data); } catch { return; }
             if (ack?.type !== 'HandshakeAck' || ack.version !== bus.protocol) return;
             acknowledged = true;
+            sendInputMetadata();
             const publish = (path,value) => send({type:'Message',target:'/streaming/'+path,content:JSON.stringify(value)});
             publish('systemUi/configuration',{version:[0,2,0],systemUis:[]});
             publish('properties/clientappinstallidchanged',{clientAppInstallId:uuid()});
