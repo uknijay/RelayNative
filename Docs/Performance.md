@@ -22,3 +22,16 @@ Run the same repeatable scene for three minutes per client after a warmup. Alter
 * Test hardware decoding and a latest-frame presentation queue independently. Compare actual presentation timestamps with arrival and decode completion. Preserve source colour primaries, transfer function, YCbCr matrix and video range. Check a known ramp and colour bars before adding filters.
 * Measure controller input to photons with high-speed video of a button and the display. An automated input timestamp alone excludes physical controller latency.
 * Confirm 1440p or 4K only from decoded source dimensions. Client hints and a gigabit link cannot guarantee a source tier. Label any local scaling separately.
+
+### Compare two Mac clients locally
+
+Start a fresh console stream on each route. Confirm the Xbox LAN address and physical interface for each run. With Python 3.9+ on macOS, run the following in the repository root using the actual console address and interface.
+
+```sh
+python3 Scripts/compare.py "$XBOX_IP" "$INTERFACE" --seconds 180 > /tmp/wired-run.csv
+python3 Scripts/compare_summary.py /tmp/wired-run.csv
+```
+
+Use separate filenames. Select a driving interval with `--start` and `--end` in Unix seconds on the summary command. Exclude loading, menus and the cable transition. Each row records one ICMP probe and cumulative byte counters. The ping deadline is 800 ms. Missing replies do not establish media packet loss. Interface totals include unrelated traffic. The XStreaming estimate includes unconnected IPv4 UDP sockets on the selected interface or bridge100. Other console UDP counts only sockets with a visible matching remote IPv4 address and may miss WebKit traffic. CPU columns have different scopes (Electron process family versus Swift main process only) and cannot rank the clients.
+
+Read actual resolution, decoded fps and dropped frames from the player separately. Compare counter differences over matched intervals. Keep a default-settings comparison separate from runs matched for resolution, codec and frame rate. Never publish console identifiers, sign-in details or raw session URLs.
