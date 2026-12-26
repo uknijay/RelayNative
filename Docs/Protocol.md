@@ -14,3 +14,9 @@ This is an observation of public client source, not an official Microsoft protoc
 ## Implementation boundaries
 
 Use the account's authorized sign-in flow and platform credential storage. Treat streaming tokens, user tokens, SDP, ICE addresses, and session identifiers as sensitive; redact logs. Do not assume a token's audience or substitute one token for another. Network/service contracts and availability may change; verify with an authorized account and console. Preserve the distinction between HTTP provisioning, WebRTC connected, first decoded media, and working input when reporting success. The upstream player links point to a moving branch, so compare them with the inspected 0.3.4 package before treating them as exact evidence. No live connectivity, media playback, controller behavior, refresh recovery, or teardown has been validated by this research.
+
+## Shipped package cross-check
+
+The official [1.13.0 Mac image](https://github.com/Geocld/XStreamingDesktop/releases/tag/v1.13.0) matched its published SHA-256 digest. A focused REA static analysis used five unmodified files extracted from the shipped ASAR under `node_modules/xstreaming-player`: package.json, dist/index.js, and the Control, Input and Message JavaScript files under dist/Channel. This avoids the resource limit encountered with whole-package analysis. The manifest identifies 0.3.4. The SHA-256 of dist/index.js was `01f627d3181fffa1ebb6dfbdce3740a8b2a3ae140269dd8a8e7bbb8ba9ece900`.
+
+Direct inspection of that file confirms the ordered input protocol and three additional channel protocols at lines 71–81, transceiver directions at lines 171–174 and channel creation at line 567. These are static declarations. The actual selected ICE pair, negotiated media and sequence of runtime events remain unverified. LAN discovery uses a separate [SmartGlass message](https://openxbox.org/smartglass-documentation/simple_message/) and grants no streaming access.
