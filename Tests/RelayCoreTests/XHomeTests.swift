@@ -118,3 +118,18 @@ private actor XHomeFixture {
     await #expect(throws: XHomeError.httpStatus(307)) { try await service.discover() }
     #expect(await fixture.requests.count == 4)
 }
+
+@Test func discoveryIncludesApplicationAndDevice() async throws {
+    let host = XHomeFixture([(503,""),(200,#"{"results":[]}"#)])
+    let api = try host.service()
+    await #expect(throws:XHomeError.httpStatus(503)) { _ = try await api.discover() }
+    let consoles = try await api.discover()
+    #expect(consoles.isEmpty)
+    let requests = await host.requests
+    for request in requests {
+        let header = try #require(request.value(forHTTPHeaderField:"X-MS-Device-Info"))
+        let info = try #require(try JSONSerialization.jsonObject(with: Data(header.utf8)) as? [String:Any])
+        #expect(info["appInfo"] != nil)
+        #expect(info["dev"] != nil)
+    }
+}

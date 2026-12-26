@@ -107,7 +107,7 @@ public struct XHomeService: HomeService {
 
     public func discover() async throws -> [XHomeConsole] {
         let data = try await request("GET", path: "/v6/servers/home", query: "mr=50",
-                                     device: Self.discoveryDevice)
+                                     device: Self.playDevice)
         return try decode(ConsoleResults.self, from: data).results
     }
 
@@ -215,8 +215,8 @@ public struct XHomeService: HomeService {
         catch { throw XHomeError.invalidResponse }
     }
 
-    private static let discoveryDevice = #"{"hw":{"make":"Microsoft","model":"unknown","sdktype":"web"},"os":{"name":"windows","ver":"22631.2715","platform":"desktop"},"displayInfo":{"dimensions":{"widthInPixels":1920,"heightInPixels":1080},"pixelDensity":{"dpiX":1,"dpiY":1}},"browser":{"browserName":"chrome","browserVersion":"130.0"}}"#
-    private static let playDevice = #"{"appInfo":{"env":{"clientAppId":"www.xbox.com","clientAppType":"browser","clientAppVersion":"26.1.97","clientSdkVersion":"10.3.7","httpEnvironment":"prod","sdkInstallId":""}},"dev":\#(discoveryDevice)}"#
+    private static let deviceProfile = #"{"hw":{"make":"Microsoft","model":"unknown","sdktype":"web"},"os":{"name":"windows","ver":"22631.2715","platform":"desktop"},"displayInfo":{"dimensions":{"widthInPixels":1920,"heightInPixels":1080},"pixelDensity":{"dpiX":1,"dpiY":1}},"browser":{"browserName":"chrome","browserVersion":"130.0"}}"#
+    private static let playDevice = #"{"appInfo":{"env":{"clientAppId":"www.xbox.com","clientAppType":"browser","clientAppVersion":"26.1.97","clientSdkVersion":"10.3.7","httpEnvironment":"prod","sdkInstallId":""}},"dev":\#(deviceProfile)}"#
 }
 
 final class RefuseRedirects: NSObject, URLSessionTaskDelegate {

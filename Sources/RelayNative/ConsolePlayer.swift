@@ -16,7 +16,7 @@ private final class ConsoleSession: ObservableObject {
     @Published var peer: MediaPeer?
     @Published var busy = false
     private var task: Task<Void,Never>?
-    private var service: XHomeService?
+    @Published private(set) var service: XHomeService?
 
     func reset() {
         task?.cancel()
@@ -40,24 +40,41 @@ private final class ConsoleSession: ObservableObject {
                 }
                 try Task.checkCancellation()
                 code = ""
-                status = "Checking your consoles…"
-                let list = try await api.discover()
-                try Task.checkCancellation()
                 service = api
-                consoles = list
-                status = list.isEmpty ? "No consoles returned. Check Xbox remote features." : "Choose a console."
+                await loadList(api)
             } catch {
                 guard !Task.isCancelled else { return }
                 code = ""
                 if let failure = error as? XboxExchangeError {
                     status = "Xbox authorization failed (\(failure)). Check the application’s Xbox access."
-                } else if error is XHomeError {
-                    status = "Xbox sign-in completed, but console discovery failed."
+                } else if let failure = error as? XHomeError {
+                    status = "Could not initialize the Xbox region (\(failure))."
                 } else if let failure = error as? LoginFailure {
                     status = "Microsoft sign-in failed (\(failure)). Check the registration and try again."
                 } else { status = "Could not reach the sign-in service." }
             }
             busy = false
+        }
+    }
+    func retry() {
+        guard let service, !busy else { return }
+        busy = true
+        task = Task {
+            await loadList(service)
+            if !Task.isCancelled { busy = false }
+        }
+    }
+    private func loadList(_ api: XHomeService) async {
+        status = "Checking your consoles…"
+        do {
+            let list = try await api.discover()
+            try Task.checkCancellation()
+            consoles = list
+            status = list.isEmpty ? "No consoles returned. Check Xbox remote features." : "Choose a console."
+        } catch {
+            guard !Task.isCancelled else { return }
+            let detail = (error as? XHomeError).map { String(describing: $0) } ?? "network error"
+            status = "Console lookup failed (\(detail)). Retry or sign out."
         }
     }
     private func display(_ value: String) {
@@ -78,7 +95,11 @@ private final class ConsoleSession: ObservableObject {
                 status = "Session ended."
             } catch {
                 guard !Task.isCancelled else { return }
-                status = error is LoginFailure ? "Microsoft declined the console transfer request." : "Could not complete the console session."
+                if let failure = error as? XHomeError {
+                    status = "Xbox session failed (\(failure))."
+                } else {
+                    status = error is LoginFailure ? "Microsoft declined the console transfer request." : "Could not complete the console session."
+                }
             }
             busy = false
             peer = nil
@@ -94,7 +115,7 @@ struct ConsolePlayer: View {
             HStack {
                 Label("Relay · Direct",systemImage:"gamecontroller.fill").font(.title2.bold())
                 Spacer()
-                if session.busy || !session.consoles.isEmpty {
+                if session.busy || session.service != nil {
                     Button(session.busy ? "Cancel and sign out" : "Sign out") { session.reset() }
                 }
             }
@@ -106,6 +127,8 @@ struct ConsolePlayer: View {
                 Link("Open Microsoft device sign-in",destination:URL(string:"https://www.microsoft.com/link")!)
             } else if session.busy {
                 ProgressView()
+            } else if session.service != nil && session.consoles.isEmpty {
+                Button("Retry console lookup") { session.retry() }
             } else if session.consoles.isEmpty {
                 if Bundle.main.object(forInfoDictionaryKey: "RelayClientID") == nil {
                     TextField("Public application ID (UUID)",text:$clientID).frame(maxWidth:360)
