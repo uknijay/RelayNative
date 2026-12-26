@@ -1,0 +1,20 @@
+name: Release preview archive
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: Scripts/test.sh
+      - run: Scripts/package.sh
+      - run: ditto -c -k --keepParent ".build/Relay Native.app" Relay-Native-preview.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Native-preview
+          path: Relay-Native-preview.zip
+          if-no-files-found: error
