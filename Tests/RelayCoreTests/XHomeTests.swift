@@ -94,6 +94,9 @@ private actor XHomeFixture {
     for endpoint in [
         "http://xhome.gssv-play-prod.xboxlive.com",
         "https://xhome.gssv-play-prod.xboxlive.com.invalid",
+        "https://uks.core.gssv-play-prodxhome.xboxlive.com.invalid",
+        "https://uks.core.gssv-play-prodxhome.xboxlive.com@evil.invalid",
+        "https://uks.gssv-play-prodxhome.xboxlive.com",
         "https://evil.invalid",
         "https://xhome.gssv-play-prod.xboxlive.com:8443",
         "https://user@xhome.gssv-play-prod.xboxlive.com",

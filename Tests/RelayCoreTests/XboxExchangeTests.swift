@@ -22,7 +22,7 @@ private actor ExchangeFixture {
     let fixture = ExchangeFixture([
         (200, #"{"Token":"fixture-user"}"#),
         (200, #"{"Token":"fixture-xsts"}"#),
-        (200, #"{"gsToken":"fixture-stream","offeringSettings":{"regions":[{"isDefault":false,"baseUri":"https://unused.invalid"},{"isDefault":true,"baseUri":"https://xhome.gssv-play-prod.xboxlive.com"}]}}"#)
+        (200, #"{"gsToken":"fixture-stream","offeringSettings":{"regions":[{"isDefault":false,"baseUri":"https://unused.invalid"},{"isDefault":true,"baseUri":"https://uks.core.gssv-play-prodxhome.xboxlive.com"}]}}"#)
     ])
     _ = try await XboxExchange.service(accessToken: "fixture-access", transferToken: {
         Issue.record("The transfer token should be requested at session connect")

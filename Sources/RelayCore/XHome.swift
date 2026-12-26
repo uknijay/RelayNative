@@ -88,7 +88,8 @@ public struct XHomeService: HomeService {
         guard let fields = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
               fields.scheme?.lowercased() == "https",
               let host = fields.host?.lowercased(),
-              host.hasSuffix(".gssv-play-prod.xboxlive.com"),
+              (host.hasSuffix(".gssv-play-prod.xboxlive.com") ||
+               host.hasSuffix(".core.gssv-play-prodxhome.xboxlive.com")),
               host.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 46 }),
               !host.split(separator: ".", omittingEmptySubsequences: false).contains(where: \.isEmpty),
               fields.port == nil || fields.port == 443,
