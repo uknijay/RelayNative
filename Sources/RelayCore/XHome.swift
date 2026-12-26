@@ -219,7 +219,7 @@ public struct XHomeService: HomeService {
     private static let playDevice = #"{"appInfo":{"env":{"clientAppId":"www.xbox.com","clientAppType":"browser","clientAppVersion":"26.1.97","clientSdkVersion":"10.3.7","httpEnvironment":"prod","sdkInstallId":""}},"dev":\#(discoveryDevice)}"#
 }
 
-private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,

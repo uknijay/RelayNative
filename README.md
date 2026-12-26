@@ -4,7 +4,7 @@ A Mac client project for connecting to your own Xbox. An independent Swift imple
 
 **Two paths are under development.** Choose **Xbox Remote Play · Web** to open Microsoft's [Remote Play](https://www.xbox.com/remoteplay) in a separate WebKit window. Sign in on the Microsoft page and select your console. This path uses the Xbox website for authentication, video and input. Browser compatibility and end-to-end playback are still being tested. The toolbar includes a browser fallback. Keep your existing player installed.
 
-The independent Swift client can discover consoles on the LAN and measure network timing. Its HTTPS signaling and WebRTC receiver are under test separately. The Swift client cannot yet sign in and play a game independently.
+The independent Swift client can discover consoles on the LAN and measure network timing. Its HTTPS signaling and WebRTC receiver are under test separately. The [Direct preview](Docs/SignIn.md) connects those components with device login. Live Xbox authorization and gameplay remain unverified.
 
 ## Try it
 
@@ -37,6 +37,6 @@ Please open small pull requests with a reproducible test and the reason for the 
 
 Run `Scripts/peer-check.sh` in a graphical Mac session to send generated moving video between two local WebRTC peers. The check requires the receiving video to reach 320 pixels wide and advance in time. It uses no Xbox account. Do not extrapolate Xbox performance from this check.
 
-Next milestones are an authorized native Microsoft sign-in provider, verified Xbox message and control handshakes, controller input and the first live console frame through the independent receiver. The shared core is intended to remain independent of the Mac UI.
+Next milestones are verifying Microsoft permissions for this app, verified Xbox message and control handshakes, controller input and the first live console frame through the independent receiver. The shared core is intended to remain independent of the Mac UI.
 
 MIT licensed. Unofficial project, unaffiliated with Microsoft or Xbox.

@@ -8,6 +8,9 @@ struct RelayNativeApp: App {
         Window("Relay Native", id: "main") {
             Lab().frame(minWidth: 690, minHeight: 520)
         }.defaultSize(width: 800, height: 580).windowStyle(.hiddenTitleBar)
+        Window("Relay Direct", id: "direct") {
+            ConsolePlayer()
+        }.defaultSize(width: 1100, height: 680)
         Window("Xbox Remote Play", id: "play") {
             RemotePlay()
         }.defaultSize(width: 1200, height: 780)
@@ -78,6 +81,7 @@ struct Lab: View {
                 Text("Round-trip time excludes decoding, display and controller delay.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                Button("Direct · Preview") { openWindow(id: "direct") }
                 Button { openWindow(id: "play") } label: {
                     Label("Xbox Remote Play · Web", systemImage: "play.fill")
                 }.controlSize(.large).buttonStyle(.borderedProminent).tint(Color(red:0.02,green:0.43,blue:0.23))
