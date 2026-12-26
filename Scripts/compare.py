@@ -4,6 +4,7 @@ import argparse, ipaddress, re, subprocess, time, csv, sys
 parser = argparse.ArgumentParser()
 parser.add_argument("console", type=ipaddress.IPv4Address)
 parser.add_argument("interface")
+parser.add_argument("--console6", type=ipaddress.IPv6Address)
 parser.add_argument("--seconds", type=int, default=1800)
 args = parser.parse_args()
 host = str(args.console)
@@ -29,9 +30,10 @@ for i in range(args.seconds):
     for line in read("nettop","-m","udp","-n","-L","1","-J","interface,bytes_in,bytes_out").splitlines():
         if not line.startswith(("udp4 ","udp6 ")):
             index = 0 if line.startswith("XStreaming") else 1
-        elif line.startswith("udp4 "):
+        else:
             flow, iface, count, *_ = line.split(",")
-            if count.isdigit() and ("<->"+host+":" in flow or
+            v6 = args.console6 and ("<->"+str(args.console6)+".") in flow
+            if count.isdigit() and (v6 or "<->"+host+":" in flow or
                     (index==0 and iface in (args.interface,"bridge100") and "<->*:*" in flow)):
                 udp[index] += int(count)
     cpu = [0.,0.]
