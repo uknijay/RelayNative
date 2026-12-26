@@ -61,11 +61,15 @@ final class MediaPeer: NSObject, PlaybackPeer {
             input.send(metadata.buffer);
         };
         input.onopen = sendInputMetadata;
+        const observedMessages = window.observedMessages = Object.create(null);
         bus.onmessage = event => {
-            if (acknowledged || typeof event.data !== 'string' || event.data.length > 4096) return;
+            if (typeof event.data !== 'string' || event.data.length > 4096) return;
             let ack;
             try { ack = JSON.parse(event.data); } catch { return; }
-            if (ack?.type !== 'HandshakeAck' || ack.version !== bus.protocol) return;
+            const category = ['HandshakeAck','Message','TransactionStart','TransactionComplete',
+                'TransactionCancel','TransactionError'].includes(ack?.type) ? ack.type : 'other';
+            observedMessages[category] = (observedMessages[category] || 0) + 1;
+            if (acknowledged || ack?.type !== 'HandshakeAck' || ack.version !== bus.protocol) return;
             acknowledged = true;
             sendInputMetadata();
             const publish = (path,value) => send({type:'Message',target:'/streaming/'+path,content:JSON.stringify(value)});
@@ -117,13 +121,15 @@ final class MediaPeer: NSObject, PlaybackPeer {
     func playUntilClosed() async throws {
         var waiting = 0
         var previous = ""
+        var previousMessages = ""
         while true {
             let state = try await run("""
             const connection = peer.connectionState;
             const video = document.querySelector('video');
             const state = [connection,peer.iceConnectionState,channels.control.readyState,channels.message.readyState].join('/');
+            const messages = JSON.stringify(window.observedMessages);
             if (['closed','failed','disconnected'].includes(connection) || video.readyState < 2)
-                return state + '|waiting';
+                return state + '|' + messages + '|waiting';
 
             const parts = [video.videoWidth + ' × ' + video.videoHeight];
             try {
@@ -142,12 +148,17 @@ final class MediaPeer: NSObject, PlaybackPeer {
                     if (Number.isFinite(r.framesDropped)) parts.push(r.framesDropped + ' dropped total');
                 });
             } catch {}
-            return state + '|playing:' + parts.join(' · ');
+            return state + '|' + messages + '|playing:' + parts.join(' · ');
             """)
-            let fields = state.split(separator:"|",maxSplits:1)
-            guard fields.count == 2 else { throw Failure.invalidResult }
+            let fields = state.split(separator:"|",maxSplits:2)
+            guard fields.count == 3 else { throw Failure.invalidResult }
             let connection = String(fields[0])
-            let playback = fields[1]
+            let messages = String(fields[1])
+            if messages != previousMessages {
+                report("message totals " + messages)
+                previousMessages = messages
+            }
+            let playback = fields[2]
             if connection != previous {
                 report("peer/ICE/control/message " + connection)
                 previous = connection

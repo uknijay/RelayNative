@@ -154,7 +154,7 @@ struct ConsolePlayer: View {
                 Spacer()
                 if session.peer != nil {
                     Button {
-                        NSApp.keyWindow?.toggleFullScreen(nil)
+                        session.peer?.surface.window?.toggleFullScreen(nil)
                     } label: {
                         Label("Toggle Full Screen",systemImage:"arrow.up.left.and.arrow.down.right")
                             .labelStyle(.iconOnly)
@@ -170,7 +170,7 @@ struct ConsolePlayer: View {
             }
             Text(session.status).monospacedDigit().foregroundStyle(.secondary)
             if let peer = session.peer {
-                VideoSurface(peer:peer)
+                VideoSurface(peer:peer).id(ObjectIdentifier(peer))
             } else if !session.code.isEmpty {
                 Text(session.code).font(.largeTitle.monospaced()).textSelection(.enabled)
                 Link("Open Microsoft device sign-in",destination:URL(string:"https://www.microsoft.com/link")!)
@@ -204,6 +204,7 @@ struct ConsolePlayer: View {
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Connect to " + console.name)
+                            .help(console.name)
                         }
                     }.padding(4)
                 }

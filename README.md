@@ -21,7 +21,7 @@ Direct playback is experimental. The Series S test has reproduced a disconnect a
 
 ## Build from source
 
-Use a Mac with a Swift 6 toolchain and a recent macOS SDK.
+Use a Mac with a Swift 6 toolchain and a recent macOS SDK. The preview ZIP is built for Apple silicon and ad hoc signed. The deployment target is macOS 13. Runtime testing so far used a newer macOS version. Direct setup requires your own Microsoft public client registration.
 
 ```sh
 Scripts/package.sh

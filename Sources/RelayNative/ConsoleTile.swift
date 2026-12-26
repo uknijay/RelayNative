@@ -56,8 +56,8 @@ struct ConsoleTile: View {
                     Image(systemName:"gamecontroller.fill").font(.system(size:39)).foregroundStyle(.mint)
                 }
             }.accessibilityHidden(true)
-            Text(console.name).font(.headline).lineLimit(1)
-            Text(model == .other ? (console.consoleType ?? model.title) : model.title)
+            Text(console.name).font(.headline).lineLimit(2,reservesSpace:true)
+            Text(model.title)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(10)
