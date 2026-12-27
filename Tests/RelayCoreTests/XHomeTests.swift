@@ -152,3 +152,14 @@ private actor XHomeFixture {
     let api = try XHomeFixture([(200, #"{"sessionPath":"https://example.org/sessions/home/id"}"#)]).service()
     await #expect(throws:XHomeError.malformedReply("session path")) { _ = try await api.start(console:"fixture") }
 }
+
+@Test func provisioningKeepsOnlyTheServiceCode() async throws {
+    let api = try XHomeFixture([
+        (200, #"{"state":"Failed","errorDetails":{"code":"ConsoleOffline","message":"private details"}}"#),
+        (200, #"{"state":"Failed","errorDetails":{"code":123}}"#),
+        (200, #"{"state":"Failed","errorDetails":{"code":"unsafe value"}}"#)
+    ]).service()
+    await #expect(throws:ProvisionError.serviceCode("ConsoleOffline")) { _ = try await api.state(session:"test") }
+    await #expect(throws:ProvisionError.serviceCode("123")) { _ = try await api.state(session:"test") }
+    #expect(try await api.state(session:"test") == "Failed")
+}

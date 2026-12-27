@@ -136,7 +136,14 @@ private final class ConsoleSession: ObservableObject {
         status = retrying ? "Reconnecting to \(console.name)…" : "Connecting to \(console.name)…"
         task = Task {
             do {
-                try await service.play(consoleID: console.id,peer: receiver, report: log.write)
+                try await service.play(consoleID: console.id,peer: receiver) { [weak self] event in
+                    log.write(event)
+                    guard event.hasSuffix("…") else { return }
+                    Task { @MainActor [weak self] in
+                        guard self?.peer === receiver else { return }
+                        self?.status = event
+                    }
+                }
                 guard !Task.isCancelled else { return }
                 log.write("session ended")
                 status = "Session ended."
@@ -146,7 +153,17 @@ private final class ConsoleSession: ObservableObject {
                 if let failure = error as? XHomeError {
                     status = "Xbox session failed (\(failure))."
                 } else if let failure = error as? ProvisionError {
-                    status = "Console provisioning failed (\(failure))."
+                    log.write("provisioning: \(failure)")
+                    switch failure {
+                    case .serviceCode(let code):
+                        status = "Xbox couldn’t start Remote Play (\(code)). Check that the console is online and remote features are enabled."
+                    case .failed:
+                        status = "Xbox couldn’t start Remote Play. Check that the console is online and remote features are enabled."
+                    case .unexpectedState:
+                        status = "Xbox returned an unfamiliar session state. Refresh your consoles and try again."
+                    case .pollLimit:
+                        status = "The console took too long to start Remote Play. Wake it and try again."
+                    }
                 } else if let failure = error as? MediaPeer.Failure {
                     if !retrying, failure == .disconnected || failure == .timeout {
                         log.write("retrying after media failure")
