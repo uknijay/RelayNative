@@ -136,7 +136,14 @@ private final class ConsoleSession: ObservableObject {
         status = retrying ? "Reconnecting to \(console.name)…" : "Connecting to \(console.name)…"
         task = Task {
             do {
-                try await service.play(consoleID: console.id,peer: receiver, report: log.write)
+                try await service.play(consoleID: console.id,peer: receiver) { [weak self] event in
+                    log.write(event)
+                    guard event.hasSuffix("…") else { return }
+                    Task { @MainActor [weak self] in
+                        guard self?.peer === receiver else { return }
+                        self?.status = event
+                    }
+                }
                 guard !Task.isCancelled else { return }
                 log.write("session ended")
                 status = "Session ended."

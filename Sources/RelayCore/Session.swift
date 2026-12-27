@@ -29,12 +29,13 @@ public struct HomeSession<Service: HomeService>: Sendable {
 
     /// The body owns negotiation and playback until it returns. Cleanup runs
     /// outside the cancelled task. Preserve the first failure if cleanup also fails.
-    public func withSession<T: Sendable>(console: String, body: @Sendable (String) async throws -> T) async throws -> T {
+    public func withSession<T: Sendable>(console: String, report: @Sendable (String) -> Void = { _ in }, body: @Sendable (String) async throws -> T) async throws -> T {
         try Task.checkCancellation()
+        report("Requesting Xbox session…")
         let id = try await service.start(console: console)
         let result: T
         do {
-            try await provision(id)
+            try await provision(id, report:report)
             try Task.checkCancellation()
             result = try await body(id)
         } catch {
@@ -45,16 +46,18 @@ public struct HomeSession<Service: HomeService>: Sendable {
         return result
     }
 
-    private func provision(_ id: String) async throws {
+    private func provision(_ id: String, report: @Sendable (String) -> Void) async throws {
         var submitted = false
         for attempt in 0..<limit {
             try Task.checkCancellation()
+            if attempt % 5 == 0 { report("Waiting for Xbox readiness · check \(attempt + 1) of \(limit)…") }
             let state = try await service.state(session: id)
             try Task.checkCancellation()
             switch state {
             case "WaitingForResources", "Provisioning": break
             case "ReadyToConnect":
                 if !submitted {
+                    report("Authorizing console transfer…")
                     try await service.connect(session: id)
                     submitted = true
                 }

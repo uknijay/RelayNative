@@ -12,13 +12,19 @@ public protocol PlaybackPeer: Sendable {
 extension XHomeService {
     /// Use the console ID from authenticated discovery, never the local SmartGlass UUID.
     public func play(consoleID: String, peer: some PlaybackPeer, report: @escaping @Sendable (String) -> Void = { _ in }) async throws {
-        try await HomeSession(service: self).withSession(console: consoleID) { id in
+        try await HomeSession(service: self).withSession(console: consoleID, report: report) { id in
             do {
+                report("Preparing video receiver…")
                 let offer = try await peer.makeOffer()
+                report("Requesting video format…")
                 let answer = try await exchangeSDP(session: id, offer: offer)
+                report("Setting video format…")
                 try await peer.accept(answer: answer)
+                report("Finding network routes…")
                 let local = try await peer.gatherCandidates()
+                report("Waiting for Xbox network routes…")
                 let remote = try await exchangeICE(session: id, candidates: local)
+                report("Connecting video receiver…")
                 try await peer.install(candidates: remote)
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     group.addTask { try await peer.playUntilClosed() }
