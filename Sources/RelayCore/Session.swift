@@ -9,6 +9,7 @@ public protocol HomeService: Sendable {
 
 public enum ProvisionError: Error, Equatable {
     case failed, unexpectedState, pollLimit
+    case serviceCode(String)
 }
 
 public struct HomeSession<Service: HomeService>: Sendable {

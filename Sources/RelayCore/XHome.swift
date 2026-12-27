@@ -162,7 +162,11 @@ public struct XHomeService: HomeService {
     public func state(session: String) async throws -> String {
         let data = try await request("GET", path: sessionPath(session) + "/state")
         if data.isEmpty { return "Provisioning" }
-        return try decode(StateResponse.self, from: data).state
+        let response = try decode(StateResponse.self, from: data)
+        if response.state == "Failed", let code = response.safeCode {
+            throw ProvisionError.serviceCode(code)
+        }
+        return response.state
     }
 
     public func connect(session: String) async throws {
@@ -269,7 +273,26 @@ final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
 
 private struct ConsoleResults: Decodable { let results: [XHomeConsole] }
 private struct PlayResponse: Decodable { let sessionPath: String }
-private struct StateResponse: Decodable { let state: String }
+private struct StateResponse: Decodable {
+    let state: String
+    let safeCode: String?
+
+    private enum Keys: String, CodingKey { case state, errorDetails, code }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: Keys.self)
+        state = try fields.decode(String.self, forKey: .state)
+        let details = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .errorDetails)
+        if let number = try? details?.decode(Int.self, forKey: .code) {
+            safeCode = String(number)
+        } else if let code = try? details?.decode(String.self, forKey: .code),
+                  code.range(of: #"^[A-Za-z0-9_.-]{1,48}$"#, options: .regularExpression) != nil {
+            safeCode = code
+        } else {
+            safeCode = nil
+        }
+    }
+}
 private struct ConnectRequest: Encodable { let userToken: String }
 private struct ExchangeResponse: Decodable { let exchangeResponse: String? }
 private struct SDPAnswer: Decodable { let sdp: String }
