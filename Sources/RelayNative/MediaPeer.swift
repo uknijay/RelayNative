@@ -7,6 +7,7 @@ final class MediaPeer: NSObject, PlaybackPeer {
     enum Failure: Error { case invalidResult, disconnected, timeout }
     var report: (String) -> Void = { _ in }
     var onStats: ((String) -> Void)?
+    private var bridge: BridgePath?
     let surface: WKWebView
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -128,7 +129,11 @@ final class MediaPeer: NSObject, PlaybackPeer {
     }
 
     func install(candidates: [XHomeICECandidate]) async throws {
-        let json = String(decoding:try JSONEncoder().encode(candidates),as:UTF8.self)
+        bridge = candidates.lazy.compactMap(BridgePath.init).first
+        report("Remote candidates: \(candidates.count), bridge fallback: \(bridge != nil)")
+        var routes = candidates
+        if let bridge { routes.insert(bridge.candidate,at:0) }
+        let json = String(decoding:try JSONEncoder().encode(routes),as:UTF8.self)
         _ = try await run("""
         for (const candidate of JSON.parse(json)) {
             if (candidate.candidate && candidate.candidate !== 'a=end-of-candidates')
@@ -211,6 +216,7 @@ final class MediaPeer: NSObject, PlaybackPeer {
     }
 
     func close() async {
+        bridge = nil
         _ = try? await surface.evaluateJavaScript("window.peer?.close(); document.body.replaceChildren();")
     }
 }
