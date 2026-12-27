@@ -14,7 +14,7 @@ if [[ "${1:-}" == "--universal" ]]; then
         slices+=("$directory/RelayNative")
     done
     lipo -create "${slices[@]}" -output "$binary"
-    lipo -verify_arch arm64 x86_64 "$binary"
+    lipo "$binary" -verify_arch arm64 x86_64
 elif [[ $# == 0 ]]; then
     swift build -c release
     cp "$(swift build -c release --show-bin-path)/RelayNative" "$binary"
