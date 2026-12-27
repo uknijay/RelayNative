@@ -61,6 +61,25 @@ final class MediaPeer: NSObject, PlaybackPeer {
             input.send(metadata.buffer);
         };
         input.onopen = sendInputMetadata;
+        const control = channels.control;
+        let keyframeTimer;
+        const stopKeyframes = () => {
+            clearInterval(keyframeTimer);
+            keyframeTimer = undefined;
+        };
+        const startControl = () => {
+            if (!acknowledged || control.readyState !== 'open' || keyframeTimer !== undefined) return;
+            keyframeTimer = setInterval(() => {
+                if (control.readyState !== 'open' || bus.readyState !== 'open') {
+                    stopKeyframes();
+                    return;
+                }
+                control.send(JSON.stringify({message:'videoKeyframeRequested',ifrRequested:true}));
+            },5000);
+        };
+        control.onopen = startControl;
+        control.onclose = stopKeyframes;
+        bus.onclose = stopKeyframes;
         const observedMessages = window.observedMessages = Object.create(null);
         bus.onmessage = event => {
             if (typeof event.data !== 'string' || event.data.length > 4096) return;
@@ -71,6 +90,7 @@ final class MediaPeer: NSObject, PlaybackPeer {
             observedMessages[category] = (observedMessages[category] || 0) + 1;
             if (acknowledged || ack?.type !== 'HandshakeAck' || ack.version !== bus.protocol) return;
             acknowledged = true;
+            startControl();
             sendInputMetadata();
             const publish = (path,value) => send({type:'Message',target:'/streaming/'+path,content:JSON.stringify(value)});
             publish('systemUi/configuration',{version:[0,2,0],systemUis:[]});

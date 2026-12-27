@@ -16,7 +16,15 @@ struct Check {
         let answer = try await renderer.surface.callAsyncJavaScript("""
         const sender = window.sender = new RTCPeerConnection();
         window.adverts = [];
+        window.keyframes = 0;
         sender.ondatachannel = ({channel}) => {
+            if (channel.label === 'control' && channel.protocol === 'controlV1') {
+                channel.onmessage = ({data}) => {
+                    const request = JSON.parse(data);
+                    if (request.message === 'videoKeyframeRequested' && request.ifrRequested === true)
+                        window.keyframes++;
+                };
+            }
             if (channel.label === 'input') {
                 channel.binaryType = 'arraybuffer';
                 channel.onmessage = e => {
@@ -77,6 +85,14 @@ struct Check {
                         _ = await monitor.result
                         guard summary.hasPrefix("320 × ") else { exit(5) }
                         print("Local video stats: " + summary)
+                        for _ in 0..<60 {
+                            if try await renderer.surface.evaluateJavaScript("window.keyframes === 1") as? Bool == true {
+                                break
+                            }
+                            try await Task.sleep(for:.milliseconds(100))
+                        }
+                        guard try await renderer.surface.evaluateJavaScript("window.keyframes === 1") as? Bool == true else { exit(6) }
+                        print("One control keyframe request after duplicate handshake acknowledgments")
                         await renderer.close()
                         return
                     }
