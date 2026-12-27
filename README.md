@@ -27,12 +27,18 @@ Choose **Ethernet setup** to reopen the first-run walkthrough. With your Mac on 
 
 ## Build from source
 
-Use a Mac with a Swift 6 toolchain and a recent macOS SDK. The preview ZIP is built for Apple silicon and ad hoc signed. The deployment target is macOS 13. Runtime testing so far used a newer macOS version. Direct setup requires your own Microsoft public client registration.
+Use a Mac with a Swift 6 toolchain and a recent macOS SDK. Preview 2 targets Intel and Apple silicon Macs. The app uses an ad hoc signature. Runtime testing so far used a newer macOS version. Direct setup requires your own Microsoft public client registration.
 
 ```sh
 Scripts/package.sh
 open ".build/Relay Native.app"
 ```
+
+For a universal app, run `Scripts/package.sh --universal`. The default command packages only the host architecture.
+
+On macOS 13, extract the ZIP and open **Relay Native.app** from Finder. If macOS blocks the downloaded preview, build the app locally using the commands above.
+
+If Direct stalls while connecting, check that the Mac and Xbox can reach each other on the same network. WebRTC uses ICE to select a route. After changing networks, disconnect and start a fresh session. The local session logs in `~/Library/Logs/RelayBench` record ICE transitions and keepalive results.
 
 ## Test your local connection
 
